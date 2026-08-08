@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResumeForge — Smart Resume Builder & ATS Analyzer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* ==========================================================================
+           CSS VARIABLES & THEME
+           ========================================================================== */
+        :root {
+            --primary: #4f46e5; --primary-hover: #4338ca;
+            --bg-body: #f9fafb; --bg-surface: #ffffff;
+            --text-main: #111827; --text-muted: #6b7280;
+            --border: #e5e7eb; --danger: #ef4444; --success: #10b981;
+            --warning: #f59e0b; --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --font-ui: 'Inter', sans-serif;
+            --transition: all 0.2s ease-in-out;
+        }
+
+        [data-theme="dark"] {
+            --bg-body: #111827; --bg-surface: #1f2937;
+            --text-main: #f9fafb; --text-muted: #9ca3af;
+            --border: #374151; --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: var(--font-ui); background-color: var(--bg-body); color: var(--text-main); transition: var(--transition); line-height: 1.5; overflow-x: hidden; }
+        a { text-decoration: none; color: var(--primary); }
+        button { cursor: pointer; font-family: inherit; border: none; outline: none; }
+        
+        /* Typography */
+        h1, h2, h3 { color: var(--text-main); font-weight: 600; }
+        
+        /* UI Components */
+        .btn { padding: 0.5rem 1rem; border-radius: 6px; font-weight: 500; transition: var(--transition); font-size: 0.875rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text-main); }
+        .btn-secondary:hover { background: var(--border); }
+        .btn-danger { background: var(--danger); color: white; }
+        
+        .input-group { margin-bottom: 1rem; }
+        .input-group label { display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500; }
+        .input-group input, .input-group textarea, .input-group select { width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-surface); color: var(--text-main); font-family: inherit; }
+        .input-group input:focus, .input-group textarea:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.2); }
+        
+        .card { background: var(--bg-surface); border-radius: 8px; padding: 1.5rem; box-shadow: var(--shadow); border: 1px solid var(--border); margin-bottom: 1rem; }
+        
+        /* Navigation */
+        nav { display: flex; justify-content: space-between; align-items: center; padding: 1rem 2rem; background: var(--bg-surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; }
+        .brand { font-size: 1.25rem; font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 0.5rem; }
+        .nav-links { display: flex; gap: 1rem; align-items: center; }
+
+        /* Views */
+        .view { display: none; min-height: calc(100vh - 64px); }
+        .view.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Layouts */
+        .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+        .split-layout { display: flex; height: calc(100vh - 64px); overflow: hidden; }
+        .sidebar-editor { width: 45%; padding: 1.5rem; overflow-y: auto; background: var(--bg-surface); border-right: 1px solid var(--border); }
+        .preview-pane { width: 55%; background: var(--border); overflow-y: auto; padding: 2rem; display: flex; justify-content: center; }
+
+        /* Resume Preview (A4 Setup) */
+        .a4-paper { width: 210mm; min-height: 297mm; background: white; box-shadow: var(--shadow); color: black; position: relative; }
+        .resume-content { padding: 20mm; font-family: 'Inter', sans-serif; font-size: 10pt; line-height: 1.6; }
+        .resume-content h1 { font-size: 24pt; margin-bottom: 0.25rem; color: #111; }
+        .resume-content h2 { font-size: 14pt; border-bottom: 2px solid var(--resume-accent, #111); margin-bottom: 0.5rem; margin-top: 1rem; padding-bottom: 0.25rem; color: #111; text-transform: uppercase; }
+        .resume-content p { margin-bottom: 0.5rem; }
+        .resume-header { text-align: center; margin-bottom: 1rem; }
+        .resume-contact { display: flex; justify-content: center; gap: 1rem; font-size: 9pt; color: #444; }
+        .resume-item { margin-bottom: 0.75rem; }
+        .resume-item-header { display: flex; justify-content: space-between; font-weight: 600; }
+        .resume-item-sub { font-style: italic; color: #444; font-size: 9pt; }
+        .resume-list { padding-left: 1.2rem; margin-top: 0.25rem; }
+
+        /* Templates */
+        .tpl-modern .resume-header { text-align: left; }
+        .tpl-modern h1 { color: var(--resume-accent, #4f46e5); }
+        .tpl-modern h2 { border-bottom: none; color: var(--resume-accent, #4f46e5); }
+        
+        /* Builder UI */
+        .section-panel { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 1rem; overflow: hidden; }
+        .section-header { padding: 1rem; background: var(--bg-body); cursor: pointer; font-weight: 600; display: flex; justify-content: space-between; }
+        .section-body { padding: 1rem; display: none; border-top: 1px solid var(--border); }
+        .section-panel.open .section-body { display: block; }
+        
+        .toolbar { display: flex; justify-content: space-between; padding: 0.5rem 1rem; background: var(--bg-surface); border-bottom: 1px solid var(--border); align-items: center;}
+        
+        /* Toast */
+        #toast { position: fixed; bottom: 20px; right: 20px; background: var(--text-main); color: var(--bg-surface); padding: 1rem 1.5rem; border-radius: 6px; box-shadow: var(--shadow); transition: all 0.3s; opacity: 0; transform: translateY(20px); pointer-events: none; z-index: 1000; }
+        #toast.show { opacity: 1; transform: translateY(0); }
+
+        /* ATS Dashboard */
+        .ats-meter { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin: 1rem 0; }
+        .ats-fill { height: 100%; background: var(--primary); transition: width 0.5s; }
+
+        /* Print Media Query */
+        @media print {
+            body * { visibility: hidden; }
+            .preview-pane, .a4-paper, .a4-paper * { visibility: visible; }
+            .a4-paper { position: absolute; left: 0; top: 0; box-shadow: none; margin: 0; width: 100%; }
+            .preview-pane { padding: 0; background: white; width: 100%; }
+            @page { size: A4; margin: 0; }
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 768px) {
+            .split-layout { flex-direction: column; }
+            .sidebar-editor, .preview-pane { width: 100%; height: 50vh; }
+            .a4-paper { transform: scale(0.6); transform-origin: top center; margin-bottom: 200px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- NAVIGATION -->
+    <nav class="hide-on-print">
+        <div class="brand">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+            ResumeForge
+        </div>
+        <div class="nav-links">
+            <button id="btn-theme" class="btn btn-secondary">🌓 Theme</button>
+            <div id="nav-auth-controls">
+                <!-- Rendered via JS -->
+            </div>
+        </div>
+    </nav>
+
+    <!-- VIEW: LANDING -->
+    <div id="view-landing" class="view active">
+        <div class="container" style="text-align: center; padding-top: 4rem;">
+            <h1 style="font-size: 3rem; margin-bottom: 1rem;">Build a Resume That Gets Noticed.</h1>
+            <p style="font-size: 1.25rem; color: var(--text-muted); margin-bottom: 2rem;">Professional, ATS-friendly resumes engineered for the modern job market.</p>
+            <button onclick="App.navigate('login')" class="btn btn-primary" style="font-size: 1.1rem; padding: 0.75rem 2rem;">Create My Resume</button>
+        </div>
+    </div>
+
+    <!-- VIEW: LOGIN/REGISTER -->
+    <div id="view-login" class="view">
+        <div class="container" style="max-width: 400px; padding-top: 4rem;">
+            <div class="card">
+                <h2>Welcome Back</h2>
+                <p style="color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.875rem;">Sign in to access your resumes. (Local storage only)</p>
+                <form id="form-login" onsubmit="App.login(event)">
+                    <div class="input-group">
+                        <label>Email Address</label>
+                        <input type="email" id="login-email" required value="demo@resumeforge.com">
+                    </div>
+                    <div class="input-group">
+                        <label>Password</label>
+                        <input type="password" id="login-pass" required value="demo123">
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Login / Register</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- VIEW: DASHBOARD -->
+    <div id="view-dashboard" class="view">
+        <div class="container">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                <h1 id="dash-welcome">Dashboard</h1>
+                <button onclick="App.createNewResume()" class="btn btn-primary">+ New Resume</button>
+            </div>
+            
+            <div id="resume-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem;">
+                <!-- Resumes rendered via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- VIEW: BUILDER -->
+    <div id="view-builder" class="view">
+        <div class="toolbar hide-on-print">
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <button class="btn btn-secondary" onclick="App.navigate('dashboard')">← Dashboard</button>
+                <span id="save-status" style="font-size: 0.875rem; color: var(--text-muted);">Saved</span>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+                <button class="btn btn-secondary" onclick="App.runATSScanner()">ATS Scanner</button>
+                <button class="btn btn-primary" onclick="window.print()">Download PDF</button>
+            </div>
+        </div>
+        
+        <div class="split-layout">
+            <!-- Left: Editor -->
+            <div class="sidebar-editor hide-on-print">
+                <!-- Settings/Template -->
+                <div class="section-panel open">
+                    <div class="section-header" onclick="this.parentElement.classList.toggle('open')">Template & Design <span>▼</span></div>
+                    <div class="section-body">
+                        <div class="input-group">
+                            <label>Template</label>
+                            <select id="resume-template" onchange="Builder.updateState('template', this.value)">
+                                <option value="tpl-ats">ATS Professional</option>
+                                <option value="tpl-modern">Modern</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>Accent Color</label>
+                            <input type="color" id="resume-color" value="#000000" onchange="Builder.updateState('color', this.value)">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Personal Info -->
+                <div class="section-panel open">
+                    <div class="section-header" onclick="this.parentElement.classList.toggle('open')">Personal Details <span>▼</span></div>
+                    <div class="section-body" id="form-personal">
+                        <div class="input-group"><label>Full Name</label><input type="text" data-field="name" oninput="Builder.handleInput(event, 'personal')"></div>
+                        <div class="input-group"><label>Job Title</label><input type="text" data-field="title" oninput="Builder.handleInput(event, 'personal')"></div>
+                        <div class="input-group"><label>Email</label><input type="email" data-field="email" oninput="Builder.handleInput(event, 'personal')"></div>
+                        <div class="input-group"><label>Phone</label><input type="text" data-field="phone" oninput="Builder.handleInput(event, 'personal')"></div>
+                        <div class="input-group"><label>LinkedIn / Portfolio URL</label><input type="text" data-field="link" oninput="Builder.handleInput(event, 'personal')"></div>
+                    </div>
+                </div>
+
+                <!-- Summary -->
+                <div class="section-panel">
+                    <div class="section-header" onclick="this.parentElement.classList.toggle('open')">Professional Summary <span>▼</span></div>
+                    <div class="section-body">
+                        <div class="input-group">
+                            <label>Summary</label>
+                            <textarea id="form-summary" rows="4" oninput="Builder.updateState('summary', this.value)"></textarea>
+                            <div style="margin-top: 0.5rem;">
+                                <button class="btn btn-secondary" style="font-size: 0.75rem;" onclick="Builder.smartSuggest('summary')">✨ Smart Suggestion</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Experience -->
+                <div class="section-panel">
+                    <div class="section-header" onclick="this.parentElement.classList.toggle('open')">Work Experience <span>▼</span></div>
+                    <div class="section-body">
+                        <div id="experience-list"></div>
+                        <button class="btn btn-secondary" onclick="Builder.addExperience()" style="width: 100%; margin-top: 1rem;">+ Add Experience</button>
+                    </div>
+                </div>
+
+                <!-- Education -->
+                <div class="section-panel">
+                    <div class="section-header" onclick="this.parentElement.classList.toggle('open')">Education <span>▼</span></div>
+                    <div class="section-body">
+                        <div id="education-list"></div>
+                        <button class="btn btn-secondary" onclick="Builder.addEducation()" style="width: 100%; margin-top: 1rem;">+ Add Education</button>
+                    </div>
+                </div>
+
+                <!-- Skills -->
+                <div class="section-panel">
+                    <div class="section-header" onclick="this.parentElement.classList.toggle('open')">Skills <span>▼</span></div>
+                    <div class="section-body">
+                        <div class="input-group">
+                            <label>Skills (Comma separated)</label>
+                            <textarea id="form-skills" rows="3" oninput="Builder.updateState('skills', this.value)" placeholder="e.g. JavaScript, React, Node.js, Project Management"></textarea>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="height: 100px;"></div>
+            </div>
+
+            <!-- Right: Preview -->
+            <div class="preview-pane">
+                <div class="a4-paper tpl-ats" id="resume-preview">
+                    <div class="resume-content">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VIEW: ATS ANALYZER (MODAL/OVERLAY) -->
+    <div id="view-ats" class="view">
+        <div class="container" style="max-width: 800px;">
+            <button class="btn btn-secondary" onclick="App.navigate('builder')" style="margin-bottom: 1rem;">← Back to Builder</button>
+            <div class="card">
+                <h2>ATS Resume Scanner</h2>
+                <p style="color: var(--text-muted); font-size: 0.875rem;">Rule-based deterministic analysis based on standard ATS parameters.</p>
+                
+                <div style="margin-top: 2rem;">
+                    <h3>Overall Score: <span id="ats-score-text">0</span>/100</h3>
+                    <div class="ats-meter">
+                        <div class="ats-fill" id="ats-score-bar" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <div id="ats-feedback" style="margin-top: 2rem;">
+                    <!-- Rendered via JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast UI -->
+    <div id="toast">Message here</div>
+
+    <script>
+        /* ==========================================================================
+           CORE APPLICATION & STATE MANAGEMENT
+           ========================================================================== */
+        const App = {
+            state: {
+                user: null,
+                resumes: [],
+                currentId: null
+            },
+            
+            init() {
+                // Load theme
+                if (localStorage.getItem('theme') === 'dark') document.body.setAttribute('data-theme', 'dark');
+                
+                // Theme toggle listener
+                document.getElementById('btn-theme').addEventListener('click', () => {
+                    const isDark = document.body.getAttribute('data-theme') === 'dark';
+                    document.body.setAttribute('data-theme', isDark ? 'light' : 'dark');
+                    localStorage.setItem('theme', isDark ? 'light' : 'dark');
+                });
+
+                // Check auth
+                const storedUser = localStorage.getItem('rf_user');
+                if (storedUser) {
+                    this.state.user = JSON.parse(storedUser);
+                    this.loadResumes();
+                    this.navigate('dashboard');
+                } else {
+                    this.navigate('landing');
+                }
+                this.updateNav();
+            },
+
+            showToast(msg) {
+                const toast = document.getElementById('toast');
+                toast.textContent = msg;
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 3000);
+            },
+
+            navigate(viewId) {
+                document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+                document.getElementById(`view-${viewId}`).classList.add('active');
+                if (viewId === 'dashboard') this.renderDashboard();
+                window.scrollTo(0, 0);
+            },
+
+            updateNav() {
+                const controls = document.getElementById('nav-auth-controls');
+                if (this.state.user) {
+                    controls.innerHTML = `
+                        <button class="btn btn-secondary" onclick="App.navigate('dashboard')">Dashboard</button>
+                        <button class="btn btn-danger" onclick="App.logout()">Logout</button>
+                    `;
+                } else {
+                    controls.innerHTML = `<button class="btn btn-primary" onclick="App.navigate('login')">Login</button>`;
+                }
+            },
+
+            login(e) {
+                e.preventDefault();
+                const email = document.getElementById('login-email').value;
+                this.state.user = { email, name: email.split('@')[0] };
+                localStorage.setItem('rf_user', JSON.stringify(this.state.user));
+                this.loadResumes();
+                this.updateNav();
+                this.navigate('dashboard');
+                this.showToast('Logged in successfully (Demo)');
+            },
+
+            logout() {
+                this.state.user = null;
+                this.state.resumes = [];
+                localStorage.removeItem('rf_user');
+                this.updateNav();
+                this.navigate('landing');
+            },
+
+            loadResumes() {
+                const stored = localStorage.getItem(`rf_resumes_${this.state.user.email}`);
+                this.state.resumes = stored ? JSON.parse(stored) : [];
+            },
+
+            saveResumes() {
+                localStorage.setItem(`rf_resumes_${this.state.user.email}`, JSON.stringify(this.state.resumes));
+            },
+
+            createNewResume() {
+                const newResume = {
+                    id: Date.now().toString(),
+                    name: "Untitled Resume",
+                    template: "tpl-ats",
+                    color: "#000000",
+                    personal: { name: "", title: "", email: "", phone: "", link: "" },
+                    summary: "",
+                    experience: [],
+                    education: [],
+                    skills: "",
+                    updatedAt: new Date().toISOString()
+                };
+                this.state.resumes.push(newResume);
+                this.saveResumes();
+                this.openBuilder(newResume.id);
+            },
+
+            openBuilder(id) {
+                this.state.currentId = id;
+                Builder.loadData(this.getResume(id));
+                this.navigate('builder');
+            },
+
+            deleteResume(id) {
+                if(confirm("Are you sure you want to delete this resume?")) {
+                    this.state.resumes = this.state.resumes.filter(r => r.id !== id);
+                    this.saveResumes();
+                    this.renderDashboard();
+                    this.showToast("Resume deleted");
+                }
+            },
+
+            getResume(id) {
+                return this.state.resumes.find(r => r.id === id);
+            },
+
+            renderDashboard() {
+                document.getElementById('dash-welcome').textContent = `Good ${new Date().getHours() < 12 ? 'Morning' : 'Afternoon'}, ${this.state.user.name}`;
+                const list = document.getElementById('resume-list');
+                list.innerHTML = '';
+                
+                if (this.state.resumes.length === 0) {
+                    list.innerHTML = `<div class="card" style="text-align:center; grid-column: 1/-1;">No resumes found. Create your first one!</div>`;
+                    return;
+                }
+
+                this.state.resumes.forEach(r => {
+                    const d = new Date(r.updatedAt).toLocaleDateString();
+                    list.innerHTML += `
+                        <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <h3>${r.name || 'Untitled Resume'}</h3>
+                                <p style="color: var(--text-muted); font-size: 0.875rem;">Last updated: ${d}</p>
+                            </div>
+                            <div style="display:flex; gap: 0.5rem; margin-top: 1rem;">
+                                <button class="btn btn-primary" style="flex:1;" onclick="App.openBuilder('${r.id}')">Edit</button>
+                                <button class="btn btn-danger" onclick="App.deleteResume('${r.id}')">Delete</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            },
+
+            runATSScanner() {
+                const data = this.getResume(this.state.currentId);
+                const results = ATS.analyze(data);
+                
+                document.getElementById('ats-score-text').textContent = results.score;
+                document.getElementById('ats-score-bar').style.width = `${results.score}%`;
+                document.getElementById('ats-score-bar').style.background = results.score > 80 ? 'var(--success)' : results.score > 60 ? 'var(--warning)' : 'var(--danger)';
+                
+                let feedbackHtml = '';
+                results.checks.forEach(check => {
+                    const icon = check.pass ? '✅' : (check.critical ? '❌' : '⚠️');
+                    const color = check.pass ? 'var(--success)' : (check.critical ? 'var(--danger)' : 'var(--warning)');
+                    feedbackHtml += `
+                        <div class="card" style="border-left: 4px solid ${color}">
+                            <div style="font-weight: 600;">${icon} ${check.name}</div>
+                            <div style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.25rem;">${check.msg}</div>
+                        </div>
+                    `;
+                });
+                
+                document.getElementById('ats-feedback').innerHTML = feedbackHtml;
+                this.navigate('ats');
+            }
+        };
+
+        /* ==========================================================================
+           BUILDER & LIVE PREVIEW LOGIC
+           ========================================================================== */
+        const Builder = {
+            data: null,
+            saveTimeout: null,
+
+            loadData(resumeData) {
+                this.data = JSON.parse(JSON.stringify(resumeData)); // Deep copy for editing
+                this.populateForms();
+                this.renderPreview();
+            },
+
+            populateForms() {
+                // UI & Personal
+                document.getElementById('resume-template').value = this.data.template;
+                document.getElementById('resume-color').value = this.data.color || '#000000';
+                
+                const p = this.data.personal;
+                document.querySelector('[data-field="name"]').value = p.name || '';
+                document.querySelector('[data-field="title"]').value = p.title || '';
+                document.querySelector('[data-field="email"]').value = p.email || '';
+                document.querySelector('[data-field="phone"]').value = p.phone || '';
+                document.querySelector('[data-field="link"]').value = p.link || '';
+                
+                document.getElementById('form-summary').value = this.data.summary || '';
+                document.getElementById('form-skills').value = this.data.skills || '';
+                
+                this.renderExperienceList();
+                this.renderEducationList();
+            },
+
+            handleInput(e, section) {
+                const field = e.target.getAttribute('data-field');
+                if (section === 'personal') {
+                    this.data.personal[field] = e.target.value;
+                }
+                // Update resume name based on personal name if empty
+                if (field === 'name' && (!this.data.name || this.data.name === 'Untitled Resume')) {
+                    this.data.name = `${e.target.value}'s Resume`;
+                }
+                this.triggerSave();
+            },
+
+            updateState(key, value) {
+                this.data[key] = value;
+                this.triggerSave();
+            },
+
+            triggerSave() {
+                this.renderPreview();
+                document.getElementById('save-status').textContent = 'Saving...';
+                clearTimeout(this.saveTimeout);
+                this.saveTimeout = setTimeout(() => {
+                    this.data.updatedAt = new Date().toISOString();
+                    const index = App.state.resumes.findIndex(r => r.id === this.data.id);
+                    App.state.resumes[index] = this.data;
+                    App.saveResumes();
+                    document.getElementById('save-status').textContent = 'Saved just now';
+                }, 1000); // 1s Debounce
+            },
+
+            // --- Experience Array Logic ---
+            addExperience() {
+                this.data.experience.push({ title: '', company: '', date: '', desc: '' });
+                this.renderExperienceList();
+                this.triggerSave();
+            },
+            updateExp(index, field, value) {
+                this.data.experience[index][field] = value;
+                this.triggerSave();
+            },
+            removeExp(index) {
+                this.data.experience.splice(index, 1);
+                this.renderExperienceList();
+                this.triggerSave();
+            },
+            renderExperienceList() {
+                const html = this.data.experience.map((exp, i) => `
+                    <div class="card" style="padding: 1rem; margin-bottom: 0.5rem; background: var(--bg-body)">
+                        <div style="display:flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                            <strong>Entry ${i+1}</strong>
+                            <button class="btn btn-danger" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="Builder.removeExp(${i})">Remove</button>
+                        </div>
+                        <input type="text" placeholder="Job Title" value="${exp.title}" oninput="Builder.updateExp(${i}, 'title', this.value)" style="width:100%; margin-bottom: 0.5rem; padding: 0.4rem;">
+                        <input type="text" placeholder="Company" value="${exp.company}" oninput="Builder.updateExp(${i}, 'company', this.value)" style="width:100%; margin-bottom: 0.5rem; padding: 0.4rem;">
+                        <input type="text" placeholder="Date (e.g. 2020 - Present)" value="${exp.date}" oninput="Builder.updateExp(${i}, 'date', this.value)" style="width:100%; margin-bottom: 0.5rem; padding: 0.4rem;">
+                        <textarea placeholder="Description / Bullet points" oninput="Builder.updateExp(${i}, 'desc', this.value)" style="width:100%; padding: 0.4rem;" rows="3">${exp.desc}</textarea>
+                    </div>
+                `).join('');
+                document.getElementById('experience-list').innerHTML = html;
+            },
+
+            // --- Education Array Logic ---
+            addEducation() {
+                this.data.education.push({ degree: '', school: '', date: '' });
+                this.renderEducationList();
+                this.triggerSave();
+            },
+            updateEdu(index, field, value) {
+                this.data.education[index][field] = value;
+                this.triggerSave();
+            },
+            removeEdu(index) {
+                this.data.education.splice(index, 1);
+                this.renderEducationList();
+                this.triggerSave();
+            },
+            renderEducationList() {
+                const html = this.data.education.map((edu, i) => `
+                    <div class="card" style="padding: 1rem; margin-bottom: 0.5rem; background: var(--bg-body)">
+                        <div style="display:flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                            <strong>Entry ${i+1}</strong>
+                            <button class="btn btn-danger" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="Builder.removeEdu(${i})">Remove</button>
+                        </div>
+                        <input type="text" placeholder="Degree / Certification" value="${edu.degree}" oninput="Builder.updateEdu(${i}, 'degree', this.value)" style="width:100%; margin-bottom: 0.5rem; padding: 0.4rem;">
+                        <input type="text" placeholder="School / University" value="${edu.school}" oninput="Builder.updateEdu(${i}, 'school', this.value)" style="width:100%; margin-bottom: 0.5rem; padding: 0.4rem;">
+                        <input type="text" placeholder="Date (e.g. 2018 - 2022)" value="${edu.date}" oninput="Builder.updateEdu(${i}, 'date', this.value)" style="width:100%; padding: 0.4rem;">
+                    </div>
+                `).join('');
+                document.getElementById('education-list').innerHTML = html;
+            },
+
+            // Rule-based content helper
+            smartSuggest(type) {
+                if (type === 'summary') {
+                    const t = this.data.personal.title || '[Your Title]';
+                    const suggestion = `Results-driven ${t} with experience in building efficient solutions. Proven ability to leverage technical skills to drive project success and collaborate across teams to achieve organizational goals.`;
+                    document.getElementById('form-summary').value = suggestion;
+                    this.updateState('summary', suggestion);
+                    App.showToast("Smart suggestion applied!");
+                }
+            },
+
+            // --- Render Live Preview ---
+            renderPreview() {
+                const preview = document.getElementById('resume-preview');
+                const content = preview.querySelector('.resume-content');
+                
+                // Set Design Specs
+                preview.className = `a4-paper ${this.data.template}`;
+                document.documentElement.style.setProperty('--resume-accent', this.data.color || '#000000');
+
+                // Personal
+                const p = this.data.personal;
+                const contactArr = [p.email, p.phone, p.link].filter(Boolean);
+                
+                let html = `
+                    <div class="resume-header">
+                        <h1>${p.name || 'Your Name'}</h1>
+                        ${p.title ? `<div style="font-size: 11pt; margin-bottom:0.5rem; font-weight:500;">${p.title}</div>` : ''}
+                        <div class="resume-contact">${contactArr.join(' | ')}</div>
+                    </div>
+                `;
+
+                // Summary
+                if (this.data.summary) {
+                    html += `
+                        <h2>Professional Summary</h2>
+                        <p>${this.data.summary}</p>
+                    `;
+                }
+
+                // Experience
+                if (this.data.experience.length > 0) {
+                    html += `<h2>Experience</h2>`;
+                    this.data.experience.forEach(exp => {
+                        const descBullets = exp.desc ? exp.desc.split('\n').map(line => line.trim()).filter(Boolean).map(line => `<li>${line}</li>`).join('') : '';
+                        html += `
+                            <div class="resume-item">
+                                <div class="resume-item-header">
+                                    <span>${exp.title} ${exp.company ? `— ${exp.company}` : ''}</span>
+                                    <span>${exp.date}</span>
+                                </div>
+                                ${descBullets ? `<ul class="resume-list">${descBullets}</ul>` : ''}
+                            </div>
+                        `;
+                    });
+                }
+
+                // Education
+                if (this.data.education.length > 0) {
+                    html += `<h2>Education</h2>`;
+                    this.data.education.forEach(edu => {
+                        html += `
+                            <div class="resume-item">
+                                <div class="resume-item-header">
+                                    <span>${edu.degree}</span>
+                                    <span>${edu.date}</span>
+                                </div>
+                                <div class="resume-item-sub">${edu.school}</div>
+                            </div>
+                        `;
+                    });
+                }
+
+                // Skills
+                if (this.data.skills) {
+                    html += `
+                        <h2>Skills</h2>
+                        <p>${this.data.skills}</p>
+                    `;
+                }
+
+                content.innerHTML = html;
+            }
+        };
+
+        /* ==========================================================================
+           ATS ANALYZER (Rule-based Deterministic)
+           ========================================================================== */
+        const ATS = {
+            analyze(data) {
+                let score = 0;
+                let maxScore = 100;
+                const checks = [];
+
+                // 1. Contact Info (20 pts)
+                const hasEmail = !!data.personal.email;
+                const hasPhone = !!data.personal.phone;
+                if(hasEmail && hasPhone) { score += 20; checks.push({name: 'Contact Information', pass: true, msg: 'Email and phone number detected.'}); }
+                else { checks.push({name: 'Contact Information', pass: false, critical: true, msg: 'Missing email or phone. ATS systems require clear contact paths.'}); }
+
+                // 2. LinkedIn / URL (10 pts)
+                if(data.personal.link) { score += 10; checks.push({name: 'Professional Link', pass: true, msg: 'Portfolio or LinkedIn URL provided.'}); }
+                else { checks.push({name: 'Professional Link', pass: false, critical: false, msg: 'Consider adding a LinkedIn profile or portfolio link.'}); }
+
+                // 3. Summary (10 pts)
+                if(data.summary && data.summary.length > 50) { score += 10; checks.push({name: 'Professional Summary', pass: true, msg: 'Adequate length professional summary found.'}); }
+                else { checks.push({name: 'Professional Summary', pass: false, critical: false, msg: 'Summary is missing or too short. Aim for 3-4 lines.'}); }
+
+                // 4. Experience metrics (30 pts)
+                if(data.experience.length > 0) {
+                    let hasActionVerbs = false;
+                    let hasNumbers = false;
+                    data.experience.forEach(exp => {
+                        const d = exp.desc.toLowerCase();
+                        if (d.match(/\b(developed|managed|led|created|improved|increased|designed)\b/)) hasActionVerbs = true;
+                        if (d.match(/\d+/)) hasNumbers = true;
+                    });
+                    
+                    if (hasActionVerbs && hasNumbers) { score += 30; checks.push({name: 'Experience Quality', pass: true, msg: 'Action verbs and metrics/numbers detected in experience.'}); }
+                    else if (hasActionVerbs) { score += 15; checks.push({name: 'Experience Quality', pass: false, critical: false, msg: 'Found action verbs, but missing measurable numbers/metrics (%) in descriptions.'}); }
+                    else { score += 5; checks.push({name: 'Experience Quality', pass: false, critical: true, msg: 'Descriptions lack strong action verbs and measurable results.'}); }
+                } else {
+                    checks.push({name: 'Experience Section', pass: false, critical: true, msg: 'No work experience provided.'});
+                }
+
+                // 5. Skills formatting (20 pts)
+                if(data.skills && data.skills.split(',').length > 3) {
+                    score += 20;
+                    checks.push({name: 'Keywords & Skills', pass: true, msg: 'Sufficient skills listed for keyword parsing.'});
+                } else {
+                    checks.push({name: 'Keywords & Skills', pass: false, critical: true, msg: 'Very few skills detected. ATS systems rely heavily on skill keywords.'});
+                }
+
+                // 6. Template Compatibility (10 pts)
+                if(data.template === 'tpl-ats') {
+                    score += 10;
+                    checks.push({name: 'Layout Compatibility', pass: true, msg: 'Using ATS-Optimized single column format.'});
+                } else {
+                    checks.push({name: 'Layout Compatibility', pass: false, critical: false, msg: 'Modern templates are visually nice but single-column is safer for strict ATS.'});
+                }
+
+                return { score: Math.min(score, 100), checks };
+            }
+        };
+
+        // Bootstrap App on Load
+        window.addEventListener('DOMContentLoaded', () => App.init());
+
+    </script>
+</body>
+</html>
